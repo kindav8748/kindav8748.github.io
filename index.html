@@ -416,38 +416,102 @@ function dtext(o,st){const d=o.ful,V=VEH[d.veh],D=DROPS[d.drop][0];
  if(st.k=='pick')return'🛍️ '+d.rider+' is picking up your order at '+vname(st.s.v);
  if(st.k=='move')return V.e+' '+d.rider+' is heading '+st.s.label+(st.s.last?' · ETA '+Math.max(1,Math.ceil(st.rem*10/60))+' min':'');
  return'📍 '+d.rider+' is at '+D+'. Give the rider your code to get your food.'}
-function mapSvg(o,st){const d=o.ful,V=VEH[d.veh],D=DROPS[d.drop];
+function mapSvg(o,st,pf){const d=o.ful,V=VEH[d.veh],D=DROPS[d.drop],here=st.k=='arrive'||st.k=='done';
  let s='<svg viewBox="0 0 340 200" style="width:100%;height:auto;display:block;border-radius:10px;background:var(--bg);border:1px solid var(--ln)" role="img" aria-label="Rider map">';
  [[8,8,44,24],[72,8,56,24],[152,8,56,24],[232,8,56,24],[310,8,24,24],[8,50,44,40],[72,50,56,40],[152,50,56,40],[232,50,56,40],[310,50,24,40],[8,110,44,40],[72,110,56,40],[152,110,56,40],[232,110,56,40],[310,110,24,40],[8,172,44,22],[72,172,56,22],[152,172,56,22],[232,172,56,22],[310,172,24,22]].forEach(b=>s+=`<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" rx="4" fill="var(--card)" stroke="var(--ln)" stroke-width=".8"/>`);
  [40,100,160].forEach(y=>s+=`<line x1="0" y1="${y}" x2="340" y2="${y}" stroke="var(--ln)" stroke-width="9"/>`);[60,140,220,300].forEach(x=>s+=`<line x1="${x}" y1="0" x2="${x}" y2="200" stroke="var(--ln)" stroke-width="9"/>`);
  if(d.tl){const pts=[];d.tl.forEach(q=>{if(q.k=='move')q.path.forEach(p=>pts.push(p.join(',')))});s+=`<polyline points="${pts.join(' ')}" fill="none" stroke="var(--ac)" stroke-width="2.5" stroke-dasharray="5 4" opacity=".8"/>`}
  Object.keys(o.vs).forEach(v=>{const p=vspot(v);s+=`<circle cx="${p[0]}" cy="${p[1]}" r="11" fill="var(--card)" stroke="var(--ac)" stroke-width="1.5"/><text x="${p[0]}" y="${p[1]+5}" font-size="14" text-anchor="middle">🍲</text>`});
- s+=`<circle cx="${D[1]}" cy="${D[2]}" r="11" fill="var(--ac)"/><text x="${D[1]}" y="${D[2]+5}" font-size="13" text-anchor="middle">📍</text>`;
- s+=`<g id="veh" style="transform:translate(${st.pos[0]}px,${st.pos[1]}px);transition:transform .3s linear"><circle r="13" fill="#fff" stroke="var(--ac)" stroke-width="2"/><text y="6" font-size="17" text-anchor="middle">${V.e}</text></g></svg>`;return s}
+ if(here)s+=`<circle cx="${D[1]}" cy="${D[2]}" r="12" fill="none" stroke="#2b8a3e" stroke-width="3" style="animation:upul 1.3s ease-out infinite;transform-box:fill-box;transform-origin:center"/>`;
+ s+=`<circle cx="${D[1]}" cy="${D[2]}" r="11" fill="${here?'#2b8a3e':'var(--ac)'}"/><text x="${D[1]}" y="${D[2]+5}" font-size="13" text-anchor="middle">📍</text>`;
+ s+=`<g id="veh-${pf}${o.no}" style="transform:translate(${st.pos[0]}px,${st.pos[1]}px);transition:transform .3s linear"><circle r="13" fill="#fff" stroke="${here?'#2b8a3e':'var(--ac)'}" stroke-width="2"/><text y="6" font-size="17" text-anchor="middle">${V.e}</text>${st.k=='done'?'<circle cx="11" cy="-11" r="7" fill="#2b8a3e"/><text x="11" y="-7.5" font-size="10" fill="#fff" text-anchor="middle">✓</text>':''}</g></svg>`;return s}
 function dtk(o){const d=o.ful,st=dstate(o),V=VEH[d.veh],D=DROPS[d.drop];
  const lines=o.lines.map(l=>l.q+'× '+l.n).join(', ');
  let h=`<div class="mut">Your order number</div><div class="n">#${o.no}</div>`;
- h+=`<div style="margin:6px 0 8px"><b id="dtx">${dtext(o,st)}</b></div>`;
- h+=mapSvg(o,st);
+ h+=`<div style="margin:6px 0 8px"><b id="dtx-t${o.no}">${dtext(o,st)}</b></div>`;
+ h+=mapSvg(o,st,'t');
  if(d.t0&&!d.done)h+=`<div class="row" style="margin-top:8px;text-align:left"><div><b>${d.rider}</b> · ${V.e} ${V.n}<div class="mut">${d.plate} · ⭐ ${d.rate}</div></div><div style="text-align:right"><div class="mut">Drop point</div><b>${D[0]}</b></div></div>`;
  if(d.t0&&!d.done&&st.k!='find')h+=`<div class="card" style="margin:8px 0 0"><span class="mut">Your hand-over code</span><div class="n" style="font-size:30px">${d.code}</div>${st.k=='arrive'?'<button class="btn" onclick="gotFood('+o.no+')">✅ I received my food</button>':'<span class="mut">Share it only when the rider is with you</span>'}</div>`;
  const SD={Placed:'📨 Sent. Waiting for the vendor',Preparing:'👩🏾‍🍳 Being prepared',Ready:'✅ Ready. Waiting for the rider',Collected:'🛍️ Picked up by the rider'};h+=Object.keys(o.vs).map(v=>`<div class="mut" style="margin-top:6px">${vname(v)}: ${SD[o.vs[v]]}</div>`).join('');
  h+=`<div class="mut" style="margin-top:6px">${lines} · Food ${fmt(o.total)} + delivery ${fmt(o.fee||0)} = <b>${fmt(o.grand||o.total)}</b></div><div class="mut" style="font-size:12px;margin-top:4px">Demo: rider and map are simulated and run about 10× faster than real life.</div>`;return h}
 const _tk12=tk;tk=function(o){return o.ful&&o.ful.mode=='delivery'?dtk(o):_tk12(o)+(o.fee===0||!o.ful?'':'')};
-function gotFood(no){const o=orders.find(x=>x.no==no);if(!o||!o.ful)return;o.ful.done=true;Object.keys(o.vs).forEach(v=>o.vs[v]='Collected');log('Order #'+o.no+' delivered by '+o.ful.rider);toast('Delivered. Enjoy your meal! 🎉');draw()}
-/* start the ride when every vendor has the food ready; pick-up happens by itself */
-let _lastKey='';
-setInterval(()=>{let redraw=false;
- orders.forEach(o=>{const d=o.ful;if(!d||d.mode!='delivery'||d.done||!o.vs)return;
-  if(!d.t0&&Object.values(o.vs).every(s=>s=='Ready'||s=='Collected')){d.tl=buildTL(o);d.t0=Date.now();log('Rider '+d.rider+' ('+VEH[d.veh].n+') dispatched for order #'+o.no);if(o.no==myOrder)toast(VEH[d.veh].e+' Your food is ready. Finding a rider…');redraw=true}
+function gotFood(no){const o=orders.find(x=>x.no==no);if(!o||!o.ful)return;o.ful.done=true;o.ful.tDone=Date.now();ring(1);Object.keys(o.vs).forEach(v=>o.vs[v]='Collected');log('Order #'+o.no+' delivered by '+o.ful.rider);toast('Delivered. Enjoy your meal! 🎉');draw()}
+/* ---- arrival bell: sound + vibration (the browser needs one tap on the page first, which every order already has) ---- */
+document.head.insertAdjacentHTML('beforeend','<style>@keyframes upul{0%{transform:scale(1);opacity:.9}100%{transform:scale(2.6);opacity:0}}@keyframes ubell{0%,100%{transform:rotate(0)}20%{transform:rotate(18deg)}40%{transform:rotate(-16deg)}60%{transform:rotate(10deg)}80%{transform:rotate(-8deg)}}.arr{background:#2b8a3e;color:#fff;border-radius:10px;padding:8px 10px;margin:6px 0;font-weight:700}.arr span{display:inline-block;animation:ubell .8s ease-in-out 3}</style>');
+let ACX=null;
+function unlockAudio(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ACX=ACX||new C();if(ACX.state=='suspended')ACX.resume()}catch(e){}}
+document.addEventListener('pointerdown',unlockAudio);document.addEventListener('touchstart',unlockAudio,{passive:true});
+function ring(n){try{unlockAudio();if(!ACX)return;const dings=n||3;for(let k=0;k<dings;k++){const t0=ACX.currentTime+k*.55;[880,1320].forEach(f=>{const o=ACX.createOscillator(),g=ACX.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.28,t0+.02);g.gain.exponentialRampToValueAtTime(.001,t0+.6);o.connect(g);g.connect(ACX.destination);o.start(t0);o.stop(t0+.65)})}}catch(e){}
+ try{if(navigator.vibrate)navigator.vibrate(n==1?[120]:[220,110,220,110,420])}catch(e){}}
+
+/* ---- live updates: dispatch, pick-ups, arrival bell, smooth movement ---- */
+const dels=()=>orders.filter(o=>o.ful&&o.ful.mode=='delivery'&&o.vs);
+let _gk='';
+setInterval(()=>{let changed=false;
+ dels().forEach(o=>{const d=o.ful;if(d.done)return;
+  if(!d.t0&&Object.values(o.vs).every(s=>s=='Ready'||s=='Collected')){d.tl=buildTL(o);d.t0=Date.now();log('Rider '+d.rider+' ('+VEH[d.veh].n+') dispatched for order #'+o.no);if(o.no==myOrder)toast(VEH[d.veh].e+' Your food is ready. Finding a rider…');changed=true}
   const st=dstate(o);
-  if(d.t0){d.tl.forEach((s,i)=>{if(s.k=='pick'&&i<st.i&&o.vs[s.v]!='Collected'){o.vs[s.v]='Collected';redraw=true}})}
-  const key=o.no+':'+st.k+':'+st.i;if(o.no==myOrder){if(d._k!==key){d._k=key;redraw=true}
-   else if(tab=='order'){const g=document.getElementById('veh'),t=document.getElementById('dtx');if(g)g.style.transform=`translate(${st.pos[0]}px,${st.pos[1]}px)`;if(t)t.textContent=dtext(o,st)}}});
- if(redraw&&tab=='order'&&!pending&&!(typeof typing=='function'&&typing()))draw()},400);
-/* accounting: delivery fees go to riders, not to UNISPHERE */
-const _ac12=acct;acct=function(){_ac12();const dl=orders.filter(o=>o.ful&&o.ful.mode=='delivery');const fees=dl.reduce((s,o)=>s+(o.fee||0),0);
- $('#app').insertAdjacentHTML('beforeend',`<div class="card"><b>🛵 Deliveries</b><p class="mut">${dl.length} delivery order(s) · ${orders.length-dl.length} pick-up. Delivery fees collected: <b>${fmt(fees)}</b>. This money is passed on to the riders. UNISPHERE earns its 5% on the food only.</p></div>`)};
+  if(d.t0){d.tl.forEach((s,i)=>{if(s.k=='pick'&&i<st.i&&o.vs[s.v]!='Collected'){o.vs[s.v]='Collected';changed=true}})}
+  const key=st.k+':'+st.i;if(d._k!==key){d._k=key;changed=true}
+  if(st.k=='arrive'&&!d.rang){d.rang=true;d.tArr=Date.now();log('Rider '+d.rider+' arrived at '+DROPS[d.drop][0]+' (order #'+o.no+')');
+   if(o.no==myOrder||(isAdmin()&&['account','admin','acct'].includes(tab))){ring();toast('🔔 '+d.rider+' has arrived at '+DROPS[d.drop][0]+'. Give your code to get your food.')}}
+  ['t','a'].forEach(pf=>{const g=document.getElementById('veh-'+pf+o.no),t=document.getElementById('dtx-'+pf+o.no);if(g)g.style.transform=`translate(${st.pos[0]}px,${st.pos[1]}px)`;if(t)t.textContent=dtext(o,st)})});
+ if(changed&&!pending&&!(typeof typing=='function'&&typing())&&['order','account','admin','acct'].includes(tab))draw()},400);
+
+/* ---- extra text for the ticket: arrival banner ---- */
+const _dtk13=dtk;dtk=function(o){let h=_dtk13(o);const d=o.ful,st=dstate(o);
+ if(st&&st.k=='arrive')h=h.replace(/(<div class="mut">Your order number<\/div><div class="n">#\d+<\/div>)/,'$1<div class="arr"><span>🔔</span> Your rider has arrived at '+DROPS[d.drop][0]+'!</div>');
+ if(d.done)h=h.replace(/(<div class="mut">Your order number<\/div><div class="n">#\d+<\/div>)/,'$1<div class="arr">✅ Delivered at '+DROPS[d.drop][0]+'</div>');return h};
+tk=function(o){return o.ful&&o.ful.mode=='delivery'?dtk(o):_tk12(o)};
+
+/* ---- delivery numbers (shared by Accounting and Admin) ---- */
+const money=n=>fmt(n||0);
+function dstats(){const L=dels(),done=L.filter(o=>o.ful.done),prog=L.filter(o=>!o.ful.done);
+ const fees=L.reduce((s,o)=>s+(o.fee||0),0),paid=done.reduce((s,o)=>s+(o.fee||0),0);
+ const mins=done.filter(o=>o.ful.tArr&&o.ful.t0).map(o=>(o.ful.tArr-o.ful.t0)*10/60000);
+ const avg=mins.length?mins.reduce((a,b)=>a+b,0)/mins.length:0;
+ const by={bike:{n:0,f:0},car:{n:0,f:0}};L.forEach(o=>{by[o.ful.veh].n++;by[o.ful.veh].f+=o.fee||0});
+ const riders={};L.forEach(o=>{const d=o.ful,r=riders[d.rider]||(riders[d.rider]={n:d.rider,veh:d.veh,plate:d.plate,trips:0,pend:0,owed:0,pending:0});if(d.done){r.trips++;r.owed+=o.fee||0}else{r.pend++;r.pending+=o.fee||0}});
+ const food=L.reduce((s,o)=>s+o.total,0);
+ return{L,done,prog,fees,paid,avg,by,riders:Object.values(riders),food,pick:orders.length-L.length}}
+
+/* ---- ACCOUNTING: separate delivery dashboard ---- */
+let accView='sales',admView='main';
+const _ac13=acct;acct=function(){
+ const tg=`<div class="chips"><button class="chip ${accView=='sales'?'on':''}" onclick="accView='sales';draw()">💰 Sales &amp; payouts</button><button class="chip ${accView=='delivery'?'on':''}" onclick="accView='delivery';draw()">🛵 Delivery dashboard</button></div>`;
+ if(accView!='delivery'){_ac13();$('#app').insertAdjacentHTML('afterbegin',tg);return}
+ const S=dstats();
+ $('#app').innerHTML=tg+`<span class="tag">Accounting</span><h3>Delivery dashboard</h3><div class="grid"><div class="card stat">Deliveries<b>${S.L.length}</b></div><div class="card stat">Delivered<b>${S.done.length}</b></div><div class="card stat">On the road<b>${S.prog.length}</b></div><div class="card stat">Pick-ups<b>${S.pick}</b></div><div class="card stat">Delivery fees<b>${money(S.fees)}</b></div><div class="card stat">Avg ride time<b>${S.avg?S.avg.toFixed(1)+' min':'–'}</b></div></div>`+
+ `<div class="card"><b>By vehicle</b><table><tr><th>Vehicle</th><th>Trips</th><th>Fee each</th><th>Fees</th></tr>${['bike','car'].map(k=>`<tr><td>${VEH[k].e} ${VEH[k].n}</td><td>${S.by[k].n}</td><td>${fmt(FEES[k])}</td><td>${money(S.by[k].f)}</td></tr>`).join('')}</table></div>`+
+ `<div class="card"><b>Rider payouts</b><p class="mut">A rider is paid once the student confirms the food was received.</p>${S.riders.length?`<table><tr><th>Rider</th><th>Trips</th><th>To pay</th><th>Pending</th></tr>${S.riders.map(r=>`<tr><td>${VEH[r.veh].e} ${r.n}<div class="mut">${r.plate}</div></td><td>${r.trips}</td><td>${money(r.owed)}</td><td>${money(r.pending)}</td></tr>`).join('')}</table>`:'<p class="mut">No deliveries yet. Place an order and choose Delivery.</p>'}</div>`+
+ `<div class="card"><b>What UNISPHERE earns</b><p class="mut">Delivery fees (${money(S.fees)}) go to the riders, not to UNISPHERE. Our income is the 5% on the food in delivery orders: ${money(S.food*COMM)} on ${money(S.food)} of food. Delivery fees: ${money(S.paid)} are ready to pay out, ${money(S.fees-S.paid)} are still on the road.</p></div>`};
+
+/* ---- ADMIN: separate delivery control (checking and fixing) ---- */
+function admCard(o){const d=o.ful,st=dstate(o),V=VEH[d.veh],D=DROPS[d.drop];
+ const stat=d.done?'<span class="ok">✔ Delivered</span>':st.k=='wait'?'⏳ Waiting for the vendors':st.k=='arrive'?'🔔 Rider at the drop point':'🟠 On the way';
+ return `<div class="card"><div class="row"><b>#${o.no} · ${o.who}</b><span>${stat}</span></div><div class="mut">${V.e} ${d.rider} · ${d.plate} · drop: ${D[0]}${d.note?' ('+d.note+')':''}</div>`+
+ `<div style="margin:6px 0"><b id="dtx-a${o.no}">${dtext(o,st)}</b></div>${mapSvg(o,st,'a')}`+
+ `<div class="mut" style="margin-top:6px">${Object.keys(o.vs).map(v=>vname(v)+': '+o.vs[v]).join(' · ')} · Food ${fmt(o.total)} + delivery ${fmt(o.fee||0)}</div>`+
+ (d.done?'':`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${d.t0?'':`<button class="btn alt" onclick="admDispatch(${o.no})">Send rider now</button>`}<button class="btn alt" onclick="admForce(${o.no})">✅ Mark delivered</button><button class="btn alt" onclick="ring()">🔔 Test bell</button></div>`)+'</div>'}
+function admDispatch(no){if(!isAdmin())return;const o=orders.find(x=>x.no==no);if(!o)return;Object.keys(o.vs).forEach(v=>{if(o.vs[v]!='Collected')o.vs[v]='Ready'});log('Admin sent the rider for order #'+no);draw()}
+function admForce(no){if(!isAdmin())return;const o=orders.find(x=>x.no==no);if(!o||!o.ful)return;o.ful.done=true;o.ful.tDone=Date.now();if(!o.ful.tArr)o.ful.tArr=Date.now();Object.keys(o.vs).forEach(v=>o.vs[v]='Collected');log('Admin marked order #'+no+' delivered');ring(1);toast('Order #'+no+' marked delivered');draw()}
+const _ad13=admin;admin=function(){
+ if(!isAdmin()){_ad13();return}
+ const tg=`<div class="chips"><button class="chip ${admView=='main'?'on':''}" onclick="admView='main';draw()">🛡️ Overview</button><button class="chip ${admView=='delivery'?'on':''}" onclick="admView='delivery';draw()">🛵 Delivery control</button></div>`;
+ if(admView!='delivery'){_ad13();$('#app').insertAdjacentHTML('afterbegin',tg);return}
+ const S=dstats(),L=S.L.slice().sort((a,b)=>(a.ful.done-b.ful.done)||b.no-a.no);
+ const wait=L.filter(o=>!o.ful.done&&!o.ful.t0).length;
+ $('#app').innerHTML=tg+`<span class="tag">Admin</span><h3>Delivery control</h3><div class="grid"><div class="card stat">Waiting for food<b>${wait}</b></div><div class="card stat">On the road<b>${S.prog.length-wait}</b></div><div class="card stat">Delivered<b>${S.done.length}</b></div><div class="card stat">Riders used<b>${S.riders.length}</b></div></div>`+
+ (L.map(admCard).join('')||'<div class="card"><p class="mut">No delivery orders yet. On the ChopLine tab, add food and choose Delivery to see it here live.</p></div>')+
+ `<div class="card"><b>Delivery log</b>${LOGS.filter(l=>/dispatched|delivered|arrived|rider|delivery/i.test(l.m)).slice(0,8).map(l=>`<div class="mut" style="padding:3px 0;border-top:1px solid var(--ln)">${l.t} · ${l.m}</div>`).join('')||'<p class="mut">Nothing yet.</p>'}</div>`};
+
+/* ---- ChopLine: photo upload removed (menu photos are already in) ---- */
+thumb=function(it,v,i){return `<span title="Tap to enlarge" style="cursor:pointer;position:relative;display:block">${thumb0(it)}</span>`};
+photoFor=function(){};
+const _rw13=rewire;rewire=function(c,fn){_rw13(c,fn,null)};
+menuForm=function(){return `<div class="card"><span class="tag">Vendor / Admin</span><br><b>Onboard a new vendor</b><input id="vn" type="text" placeholder="Canteen or vendor name"><button class="btn alt" onclick="addVendor()">Add vendor</button></div>`};
+const _sh13=shop;shop=function(){_sh13();document.querySelectorAll('#app input[type=file], #app img#pvp').forEach(e=>e.remove())};
+
 /* pitch: honest answer about the MoMo demo */
 const _pi12=pitch;pitch=function(){_pi12();$('#app').insertAdjacentHTML('beforeend',`<div class="card"><b>If asked: “Is the MoMo payment real?”</b><p class="mut">No. It is a demo. A real MoMo payment needs an approved merchant account and a payment gateway (MTN MoMo API), which a company gets after registration and testing. The prototype shows the exact customer journey so we can test the idea first. We never ask for a real PIN. Real payments are in our next steps, starting with GH₵1 test payments.</p></div>`)};
 
